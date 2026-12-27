@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AeroAgent AI — Autonomous Mission & Diagnostics Agent</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --panel: rgba(13, 22, 38, 0.86);
+      --border: rgba(56, 189, 248, 0.22);
+      --cyan: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #0f1f3d 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 14px;
+      line-height: 1.45;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; padding: 14px 18px; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 14px; margin-bottom: 14px;
+      backdrop-filter: blur(10px);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .dot {
+      width: 11px; height: 11px; border-radius: 50%; background: var(--green);
+      box-shadow: 0 0 12px var(--green); animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+    h1 { font-size: 1.2rem; letter-spacing: 0.4px; color: #fff; }
+    .sub { font-size: 0.78rem; color: var(--muted); }
+    .api-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input, select, textarea {
+      background: #091221; color: #fff; border: 1px solid rgba(148,163,184,0.28);
+      border-radius: 9px; padding: 9px 11px; font-size: 0.85rem; outline: none;
+    }
+    input:focus, textarea:focus { border-color: var(--cyan); }
+    .badge {
+      font-size: 0.72rem; font-weight: 700; padding: 4px 9px; border-radius: 999px;
+      background: rgba(16,185,129,0.16); color: var(--green); border: 1px solid rgba(16,185,129,0.4);
+    }
+    .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 14px; }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; backdrop-filter: blur(10px);
+    }
+    .card h2 {
+      font-size: 0.92rem; text-transform: uppercase; letter-spacing: 0.8px;
+      color: var(--cyan); margin-bottom: 10px; display: flex; justify-content: space-between;
+    }
+    .presets { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; }
+    .chip {
+      background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.3);
+      color: #bae6fd; padding: 6px 10px; border-radius: 8px; font-size: 0.78rem;
+      cursor: pointer; transition: 0.15s;
+    }
+    .chip:hover { background: rgba(56,189,248,0.24); }
+    textarea { width: 100%; min-height: 76px; resize: vertical; margin-bottom: 10px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button.primary {
+      flex: 1; background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff; border: none; border-radius: 10px; padding: 11px 16px;
+      font-weight: 700; font-size: 0.9rem; cursor: pointer;
+    }
+    button.primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary {
+      background: rgba(148,163,184,0.14); color: var(--text); border: 1px solid rgba(148,163,184,0.3);
+      border-radius: 10px; padding: 10px 14px; font-size: 0.82rem; cursor: pointer;
+    }
+    .metrics {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px;
+    }
+    @media (max-width: 520px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+    .metric {
+      background: #081120; border: 1px solid rgba(148,163,184,0.16);
+      border-radius: 10px; padding: 9px; text-align: center;
+    }
+    .metric .val { font-size: 1.05rem; font-weight: 700; color: #fff; }
+    .metric .lbl { font-size: 0.7rem; color: var(--muted); }
+    canvas {
+      width: 100%; height: 240px; background: #040913;
+      border-radius: 11px; border: 1px solid rgba(56,189,248,0.25); display: block;
+    }
+    .trace {
+      margin-top: 12px; max-height: 290px; overflow-y: auto;
+      background: #040913; border: 1px solid rgba(148,163,184,0.18);
+      border-radius: 11px; padding: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+    }
+    .step {
+      border-left: 3px solid var(--cyan); padding: 6px 9px; margin-bottom: 8px;
+      background: rgba(15,23,42,0.75); border-radius: 0 8px 8px 0;
+    }
+    .step.tool { border-left-color: var(--amber); }
+    .step.done { border-left-color: var(--green); }
+    .step-title { font-weight: 700; color: #fff; margin-bottom: 2px; }
+    .step pre { white-space: pre-wrap; color: #cbd5e1; font-size: 0.74rem; }
+    .report {
+      margin-top: 12px; background: #071122; border: 1px solid rgba(16,185,129,0.35);
+      border-radius: 11px; padding: 13px; font-size: 0.86rem; white-space: pre-wrap;
+    }
+    footer { text-align: center; margin-top: 14px; font-size: 0.75rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="dot" id="statusDot"></div>
+        <div>
+          <h1>AeroAgent AI</h1>
+          <div class="sub">Autonomous ReAct Mission Planner • Tool Execution • Edge Diagnostics</div>
+        </div>
+      </div>
+      <div class="api-bar">
+        <input type="password" id="apiKey" placeholder="Optional Gemini API Key" style="width:185px;" />
+        <select id="modelSelect">
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+        </select>
+        <span class="badge" id="modeBadge">AUTONOMOUS DEMO READY</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- LEFT: Mission Control & Agent Trace -->
+      <div class="card">
+        <h2><span>1. Mission Goal & Agent Loop</span><span id="phaseLabel">IDLE</span></h2>
+        <div class="presets">
+          <button class="chip" onclick="setMission('crop')">🌾 Farm Crop-Health Scan</button>
+          <button class="chip" onclick="setMission('rescue')">🚨 Coastal Search & Rescue</button>
+          <button class="chip" onclick="setMission('grid')">⚡ Powerline Thermal Check</button>
+        </div>
+        <textarea id="goalInput" placeholder="Describe any real-world aerial mission...">Survey a 4-acre farm near Porbandar for crop leaf blight using optical color sensing, check wind safety, and locate a green safe landing zone.</textarea>
+        <div class="actions">
+          <button class="primary" id="runBtn" onclick="runAgent()">▶ Deploy Autonomous AI Agent</button>
+          <button class="secondary" onclick="exportReport()">⬇ Export Report</button>
+        </div>
+
+        <div class="metrics">
+          <div class="metric"><div class="val" id="mAlt">0 m</div><div class="lbl">Altitude</div></div>
+          <div class="metric"><div class="val" id="mBat">98%</div><div class="lbl">Battery</div></div>
+          <div class="metric"><div class="val" id="mWind">11 km/h</div><div class="lbl">Wind</div></div>
+          <div class="metric"><div class="val" id="mRisk">LOW</div><div class="lbl">Landing Risk</div></div>
+        </div>
+
+        <div class="trace" id="traceBox">
+          <div class="step">
+            <div class="step-title">SYSTEM READY</div>
+            <pre>Select a mission or type a custom goal, then tap "Deploy Autonomous AI Agent".
+Works instantly in Autonomous Mode or with a live Gemini API key.</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Live Tactical Radar & Mission Report -->
+      <div class="card">
+        <h2><span>2. Live Tactical Radar & Telemetry</span><span id="coordLabel">21.6417° N, 69.6293° E</span></h2>
+        <canvas id="radarCanvas" width="520" height="240"></canvas>
+        <h2 style="margin-top:14px;"><span>3. AI Agent Final Diagnostic Report</span></h2>
+        <div class="report" id="reportBox">Awaiting mission execution... The agent will autonomously plan waypoints, invoke sensor tools, verify landing safety, and compile an actionable report here.</div>
+      </div>
+    </div>
+
+    <footer>Built for AI Agent Hackathon 2026 • Client-Side ReAct Agent + Simulated Hardware Sensor Tools (TCS3200 / LiDAR / Thermal)</footer>
+  </div>
+
+  <script>
+    const PRESETS = {
+      crop: "Survey a 4-acre farm near Porbandar for crop leaf blight using optical color sensing, check wind safety, and locate a green safe landing zone.",
+      rescue: "Execute a coastal night search-and-rescue sweep for a stranded fishing boat, run thermal hotspot detection, and lock an emergency drop zone.",
+      grid: "Inspect 2.5 km of high-voltage powerlines for insulator overheating above 70°C using thermal imaging and verify obstacle-free return path."
+    };
+
+    const apiKeyEl = document.getElementById("apiKey");
+    const modeBadge = document.getElementById("modeBadge");
+    apiKeyEl.addEventListener("input", () => {
+      if (apiKeyEl.value.trim().length > 10) {
+        modeBadge.textContent = "LIVE GEMINI API";
+        modeBadge.style.color = "#38bdf8";
+      } else {
+        modeBadge.textContent = "AUTONOMOUS DEMO READY";
+        modeBadge.style.color = "#10b981";
+      }
+    });
+
+    function setMission(type) {
+      document.getElementById("goalInput").value = PRESETS[type];
+    }
+
+    // --- SIMULATED REAL-WORLD AGENT TOOLS ---
+    const TOOLS = {
+      check_weather_wind: (goal) => ({
+        tool: "check_weather_wind",
+        wind_kmh: goal.toLowerCase().includes("coastal") ? 21 : 12,
+        visibility_km: goal.toLowerCase().includes("night") ? 4.2 : 9.8,
+        flight_clearance: "APPROVED"
+      }),
+      scan_sensor_payload: (goal) => {
+        const g = goal.toLowerCase();
+        if (g.includes("crop") || g.includes("farm") || g.includes("leaf")) {
+          return {
+            tool: "tcs3200_optical_crop_scanner",
+            samples: 10,
+            healthy_green_pct: 74,
+            chlorosis_yellow_pct: 19,
+            blight_alert_zone: "Sector B-3 (NE corner)",
+            confidence: 0.94
+          };
+        }
+        if (g.includes("rescue") || g.includes("boat") || g.includes("coastal")) {
+          return {
+            tool: "thermal_ir_1k_scanner",
+            hotspots_detected: 2,
+            target_temp_c: 36.8,
+            target_coords: "21.6382° N, 69.6011° E",
+            distance_m: 840
+          };
+        }
+        return {
+          tool: "thermal_lidar_inspector",
+          anomalies_found: 1,
+          peak_temp_c: 84.5,
+          component: "Tower #14 Insulator Joint",
+          min_clearance_m: 6.4
+        };
+      },
+      verify_landing_zone: () => ({
+        tool: "optical_helipad_detector",
+        surface_rgb: { r: 42, g: 168, b: 58 },
+        slope_deg: 2.1,
+        obstacles_360: 0,
+        status: "HELIPAD_LOCKED_SAFE"
+      })
+    };
+
+    // --- TACTICAL RADAR ANIMATION ---
+    const canvas = document.getElementById("radarCanvas");
+    const ctx = canvas.getContext("2d");
+    let dronePos = { x: 60, y: 185 };
+    let waypoints = [
+      { x: 60, y: 185, label: "HOME", color: "#38bdf8" },
+      { x: 185, y: 75, label: "WP-1", color: "#f59e0b" },
+      { x: 345, y: 65, label: "ANOMALY", color: "#ef4444" },
+      { x: 445, y: 165, label: "SAFE LZ", color: "#10b981" }
+    ];
+    let activeIdx = 0;
+    let sweepAngle = 0;
+    let missionRunning = false;
+
+    function drawRadar() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "rgba(56,189,248,0.12)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y < canvas.height; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+
+      ctx.strokeStyle = "rgba(56,189,248,0.55)";
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      waypoints.forEach((wp, i) => i === 0 ? ctx.moveTo(wp.x, wp.y) : ctx.lineTo(wp.x, wp.y));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      waypoints.forEach(wp => {
+        ctx.fillStyle = wp.color;
+        ctx.beginPath(); ctx.arc(wp.x, wp.y, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "11px monospace";
+        ctx.fillText(wp.label, wp.x - 16, wp.y - 10);
+      });
+
+      if (missionRunning && activeIdx < waypoints.length) {
+        const target = waypoints[activeIdx];
+        dronePos.x += (target.x - dronePos.x) * 0.06;
+        dronePos.y += (target.y - dronePos.y) * 0.06;
+      }
+
+      sweepAngle += 0.05;
+      ctx.strokeStyle = "rgba(16,185,129,0.35)";
+      ctx.beginPath(); ctx.arc(dronePos.x, dronePos.y, 26, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(dronePos.x, dronePos.y);
+      ctx.lineTo(dronePos.x + Math.cos(sweepAngle) * 26, dronePos.y + Math.sin(sweepAngle) * 26);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(dronePos.x, dronePos.y, 4.5, 0, Math.PI * 2); ctx.fill();
+
+      requestAnimationFrame(drawRadar);
+    }
+    drawRadar();
+
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    let lastReportText = "";
+
+    function addTrace(title, body, type = "") {
+      const box = document.getElementById("traceBox");
+      const div = document.createElement("div");
+      div.className = "step " + type;
+      div.innerHTML = `<div class="step-title">${title}</div><pre>${body}</pre>`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function callGemini(prompt) {
+      const key = apiKeyEl.value.trim();
+      const model = document.getElementById("modelSelect").value;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      });
+      if (!res.ok) throw new Error(`API ${res.status}`);
+      const data = await res.json();
+      return data.candidates?.[0]?.content?.parts?.[0]?.text || "No response text.";
+    }
+
+    async function runAgent() {
+      const goal = document.getElementById("goalInput").value.trim();
+      if (!goal) return;
+
+      const btn = document.getElementById("runBtn");
+      const phase = document.getElementById("phaseLabel");
+      const reportBox = document.getElementById("reportBox");
+      document.getElementById("traceBox").innerHTML = "";
+      reportBox.textContent = "Agent executing autonomous workflow...";
+      btn.disabled = true;
+      missionRunning = true;
+      dronePos = { x: 60, y: 185 };
+      activeIdx = 0;
+
+      phase.textContent = "PLANNING";
+      addTrace("THOUGHT [Step 1/4 — Mission Planner]", `Analyzing goal:\n"${goal}"\nDecomposing into: (1) Weather Preflight -> (2) Sensor Sweep -> (3) Landing Verification -> (4) Report Synthesis.`);
+      await sleep(750);
+
+      phase.textContent = "TOOL: WEATHER";
+      activeIdx = 1;
+      document.getElementById("mAlt").textContent = "45 m";
+      const weather = TOOLS.check_weather_wind(goal);
+      document.getElementById("mWind").textContent = weather.wind_kmh + " km/h";
+      addTrace("TOOL CALL -> check_weather_wind()", JSON.stringify(weather, null, 2), "tool");
+      await sleep(900);
+
+      phase.textContent = "TOOL: SENSORS";
+      activeIdx = 2;
+      document.getElementById("mAlt").textContent = "62 m";
+      document.getElementById("mBat").textContent = "86%";
+      const sensor = TOOLS.scan_sensor_payload(goal);
+      addTrace(`TOOL CALL -> ${sensor.tool}()`, JSON.stringify(sensor, null, 2), "tool");
+      await sleep(1000);
+
+      phase.textContent = "TOOL: LANDING";
+      activeIdx = 3;
+      document.getElementById("mAlt").textContent = "12 m";
+      document.getElementById("mBat").textContent = "79%";
+      const lz = TOOLS.verify_landing_zone();
+      document.getElementById("mRisk").textContent = "SAFE";
+      addTrace("TOOL CALL -> verify_landing_zone()", JSON.stringify(lz, null, 2), "tool");
+      await sleep(850);
+
+      phase.textContent = "SYNTHESIZING";
+      const useLive = apiKeyEl.value.trim().length > 10;
+      let finalReport = "";
+
+      if (useLive) {
+        try {
+          addTrace("LLM REASONING -> Calling Gemini API", `Model: ${document.getElementById("modelSelect").value}`);
+          finalReport = await callGemini(
+            `You are AeroAgent AI, an autonomous drone mission & diagnostics agent. Write a concise, structured mission report (under 150 words) with Verdict, Key Findings, and Next Actions based on:\nGoal: ${goal}\nWeather: ${JSON.stringify(weather)}\nSensor Output: ${JSON.stringify(sensor)}\nLanding Zone: ${JSON.stringify(lz)}`
+          );
+        } catch (err) {
+          addTrace("FALLBACK TRIGGERED", `Gemini API call failed (${err.message}). Switched to built-in autonomous synthesizer.`);
+          finalReport = buildAutonomousReport(goal, weather, sensor, lz);
+        }
+      } else {
+        finalReport = buildAutonomousReport(goal, weather, sensor, lz);
+      }
+
+      lastReportText = finalReport;
+      reportBox.textContent = finalReport;
+      addTrace("MISSION COMPLETE [Step 4/4]", "Autonomous loop finished. Safe landing confirmed. Report ready for export.", "done");
+      phase.textContent = "COMPLETE";
+      document.getElementById("mAlt").textContent = "0 m";
+      btn.disabled = false;
+    }
+
+    function buildAutonomousReport(goal, weather, sensor, lz) {
+      const detail = sensor.blight_alert_zone
+        ? `• Optical Scan: ${sensor.healthy_green_pct}% healthy foliage, ${sensor.chlorosis_yellow_pct}% stress.\n• Alert Zone: ${sensor.blight_alert_zone} (Confidence: ${Math.round(sensor.confidence * 100)}%).\n• Action: Dispatch targeted organic fungicide to Sector B-3 and re-scan in 48 hours.`
+        : sensor.target_coords
+        ? `• Thermal Detection: ${sensor.hotspots_detected} heat signatures locked (${sensor.target_temp_c}°C).\n• Coordinates: ${sensor.target_coords} (${sensor.distance_m}m offshore).\n• Action: Relay GPS coordinates to Coast Guard rescue unit and maintain overhead hover beacon.`
+        : `• Thermal Anomaly: ${sensor.peak_temp_c}°C hotspot at ${sensor.component}.\n• LiDAR Clearance: ${sensor.min_clearance_m}m safe obstacle buffer maintained.\n• Action: Schedule priority maintenance crew before insulator failure.`;
+
+      return `MISSION STATUS: SUCCESS (AUTONOMOUS)\nOBJECTIVE: ${goal}\n\nPREFLIGHT & ENVIRONMENT\n• Wind: ${weather.wind_kmh} km/h | Visibility: ${weather.visibility_km} km | Clearance: ${weather.flight_clearance}\n\nAGENT DIAGNOSTIC FINDINGS\n${detail}\n\nSAFE LANDING VERIFICATION\n• Surface Status: ${lz.status} (Slope: ${lz.slope_deg}°, Obstacles: ${lz.obstacles_360})`;
+    }
+
+    function exportReport() {
+      if (!lastReportText) return alert("Run the agent first to generate a report!");
+      const blob = new Blob([lastReportText], { type: "text/plain" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "AeroAgent_Mission_Report.txt";
+      a.click();
+    }
+  </script>
+</body>
+</html>
